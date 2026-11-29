@@ -62,6 +62,28 @@ function fmtDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('en-NG', { dateStyle: 'long' });
 }
 
+// jsPDF's built-in fonts are WinAnsi-encoded: anything above U+00FF (emoji, the
+// naira sign, non-Latin scripts) is emitted as the wrong glyph rather than
+// failing, so it is dropped here. Newlines/tabs are collapsed too, since the
+// exporter does its own line wrapping per cell.
+function pdfText(value: unknown): string {
+  return String(value ?? '')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Collection titles contain slashes ("… 2025/2026") and other characters that
+// are not valid in a download filename.
+function pdfFileSlug(value: unknown): string {
+  const slug = String(value ?? '')
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  return slug || 'collection';
+}
+
 function fmtDateTime(dateStr: string) {
   return new Date(dateStr).toLocaleString('en-NG', {
     day: 'numeric', month: 'short', year: 'numeric',
@@ -384,6 +406,18 @@ const CollectionDetailsPage: React.FC = () => {
   };
 
   // ── Export PDF ──────────────────────────────────────────────────────────────
+  //
+  // Drawn with jsPDF primitives rather than rasterised with html2canvas.
+  // The previous implementation built one tall HTML table and handed it to
+  // html2pdf.js, whose `toPdf` renders the WHOLE element into a single canvas
+  // and only then slices that canvas into pages. For a collection with a few
+  // hundred contributors that canvas is ~2900 x ~21000 px at `scale: 2`, which
+  // is over the per-canvas area/memory ceiling on mobile (iOS caps a canvas at
+  // ~16.7M px) and marginal on desktop. The allocation fails silently — no
+  // exception — so html2canvas hands back a blank canvas, every slice is just
+  // the white fill html2pdf paints before `drawImage`, and the host downloads a
+  // stack of empty pages with no error toast. Vector text has no such ceiling,
+  // so the export no longer depends on row count or device memory.
 
   const exportPDF = async () => {
     const filtered = getFilteredContributors();
@@ -398,7 +432,7 @@ const CollectionDetailsPage: React.FC = () => {
     }
 
     const headers = [
-      ...exportFields.map((field: any) => field.name),
+      ...exportFields.map((field: any) => pdfText(field.name ?? field.label ?? field.field_name)),
       ...(tierCol ? ['Tier'] : []),
       ...(exportHasUniqueCode ? ['Unique Code'] : []),
     ];
@@ -409,69 +443,173 @@ const CollectionDetailsPage: React.FC = () => {
         ...exportFields.map((field: any) => formatContributorValue(getContributorFieldValue(c, field))),
         ...(tierCol ? [tierName] : []),
         ...(exportHasUniqueCode ? [c.contributor_unique_code || 'Not provided'] : []),
-      ];
+      ].map(pdfText);
     });
 
-    const exportDate = new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
-    const totalAmount = filtered.reduce((s, c) => s + (Number(c.amount) || 0), 0);
-
-    const tableRows = rows.map(row =>
-      `<tr>${row.map(cell => `<td style="padding:8px 12px;border-bottom:1px solid #F3F4F6;font-size:12px;color:#374151;">${cell}</td>`).join('')}</tr>`
-    ).join('');
-
-    const html = `
-      <div style="font-family:'Inter',Arial,sans-serif;padding:32px;background:#fff;">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:20px;border-bottom:3px solid #16a34a;margin-bottom:24px;">
-          <div>
-            <div style="font-size:26px;font-weight:900;color:#16a34a;letter-spacing:-0.5px;">Kolekto</div>
-            <div style="font-size:11px;color:#6B7280;margin-top:2px;">Contributors Export Report</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:12px;color:#6B7280;">Generated on</div>
-            <div style="font-size:12px;font-weight:600;color:#111827;">${exportDate}</div>
-          </div>
-        </div>
-        <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:16px 20px;margin-bottom:24px;">
-          <div style="font-size:18px;font-weight:800;color:#14532D;margin-bottom:8px;">${col?.title || 'Collection'}</div>
-          <div style="display:flex;gap:24px;">
-            <div>
-              <span style="font-size:11px;color:#6B7280;display:block;">Total Contributors</span>
-              <span style="font-size:15px;font-weight:700;color:#166534;">${filtered.length}</span>
-            </div>
-            <div>
-              <span style="font-size:11px;color:#6B7280;display:block;">Total Collected</span>
-              <span style="font-size:15px;font-weight:700;color:#166534;">₦${totalAmount.toLocaleString('en-NG')}</span>
-            </div>
-          </div>
-        </div>
-        <table style="width:100%;border-collapse:collapse;border:1px solid #E5E7EB;border-radius:8px;overflow:hidden;">
-          <thead>
-            <tr style="background:#16a34a;">
-              ${headers.map(h => `<th style="padding:10px 12px;text-align:left;font-size:11px;font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:0.05em;">${h}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>${tableRows}</tbody>
-        </table>
-        <div style="margin-top:32px;padding-top:16px;border-top:1px solid #E5E7EB;display:flex;justify-content:space-between;">
-          <span style="font-size:11px;color:#9CA3AF;">Powered by Kolekto · kolekto.com.ng</span>
-          <span style="font-size:11px;color:#9CA3AF;">Confidential — For authorized use only</span>
-        </div>
-      </div>
-    `;
-
     try {
-      const html2pdf = (await import('html2pdf.js')).default;
-      const el = document.createElement('div');
-      el.innerHTML = html;
-      document.body.appendChild(el);
-      await html2pdf().set({
-        margin: 0,
-        filename: `${col?.title || 'collection'}-contributors.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-      }).from(el).save();
-      document.body.removeChild(el);
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+
+      const PAGE_W = doc.internal.pageSize.getWidth();
+      const PAGE_H = doc.internal.pageSize.getHeight();
+      const M = 12;
+      const CONTENT_W = PAGE_W - M * 2;
+      const BOTTOM = PAGE_H - 14;      // leave room for the footer rule + text
+      const PAD_X = 2.2;
+      const PAD_Y = 2;
+      const BODY_FONT = 8;
+      const HEAD_FONT = 7.5;
+      const HEAD_H = 7;
+      const LINE_FACTOR = 1.25;
+      const LINE_H = BODY_FONT * 0.3528 * LINE_FACTOR;
+      doc.setLineHeightFactor(LINE_FACTOR);
+
+      // Column widths: measure the widest cell per column, then fit to the page.
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(HEAD_FONT);
+      const headWidths = headers.map(h => doc.getTextWidth(h.toUpperCase()));
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(BODY_FONT);
+      // Clamped at both ends: a single pathologically long answer must not
+      // squeeze every other column down to an unreadable sliver.
+      const MIN_COL = 18;
+      const MAX_COL = CONTENT_W * 0.4;
+      const wanted = headers.map((_, i) => {
+        let widest = headWidths[i];
+        for (const row of rows) widest = Math.max(widest, doc.getTextWidth(row[i] || ''));
+        return Math.min(MAX_COL, Math.max(MIN_COL, widest + PAD_X * 2));
+      });
+      const wantedTotal = wanted.reduce((a, b) => a + b, 0) || 1;
+      // Narrow tables stretch to fill the page; wide ones shrink and wrap.
+      const widths = wanted.map(w => (w / wantedTotal) * CONTENT_W);
+
+      // Pre-wrap every cell so a row's height is known before it is placed.
+      const wrapped = rows.map(row =>
+        row.map((cell, i) => doc.splitTextToSize(cell || '', Math.max(4, widths[i] - PAD_X * 2)))
+      );
+
+      const exportDate = new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
+      // Built-in PDF fonts are WinAnsi-encoded and have no naira glyph, so money
+      // is written with the ISO currency code instead of the symbol.
+      const currencyCode = pdfText(col?.currency) || 'NGN';
+      const totalAmount = filtered.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+      const reportTitle = pdfText(col?.title) || 'Collection';
+
+      const drawReportHeader = (): number => {
+        let y = M;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(22, 163, 74);
+        doc.text('Kolekto', M, y + 5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(107, 114, 128);
+        doc.text('Contributors Export Report', M, y + 9.5);
+        doc.text('Generated on', PAGE_W - M, y + 5, { align: 'right' });
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(17, 24, 39);
+        doc.text(exportDate, PAGE_W - M, y + 9.5, { align: 'right' });
+
+        y += 12.5;
+        doc.setDrawColor(22, 163, 74);
+        doc.setLineWidth(0.8);
+        doc.line(M, y, PAGE_W - M, y);
+        y += 6;
+
+        const cardH = 19;
+        doc.setFillColor(240, 253, 244);
+        doc.setDrawColor(187, 247, 208);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(M, y, CONTENT_W, cardH, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(20, 83, 45);
+        doc.text(doc.splitTextToSize(reportTitle, CONTENT_W - 8)[0], M + 4, y + 7);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(107, 114, 128);
+        doc.text('TOTAL CONTRIBUTORS', M + 4, y + 12);
+        doc.text('TOTAL COLLECTED', M + 64, y + 12);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(22, 101, 52);
+        doc.text(String(filtered.length), M + 4, y + 16.5);
+        doc.text(`${currencyCode} ${totalAmount.toLocaleString('en-NG')}`, M + 64, y + 16.5);
+
+        return y + cardH + 5;
+      };
+
+      // Repeated on every page so a 20-page export stays readable.
+      const drawTableHead = (y: number): number => {
+        doc.setFillColor(22, 163, 74);
+        doc.rect(M, y, CONTENT_W, HEAD_H, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(HEAD_FONT);
+        doc.setTextColor(255, 255, 255);
+        let x = M;
+        headers.forEach((h, i) => {
+          const label = doc.splitTextToSize(h.toUpperCase(), Math.max(4, widths[i] - PAD_X * 2))[0] || '';
+          doc.text(label, x + PAD_X, y + HEAD_H / 2 + 1.1);
+          x += widths[i];
+        });
+        return y + HEAD_H;
+      };
+
+      const drawFooter = () => {
+        doc.setDrawColor(229, 231, 235);
+        doc.setLineWidth(0.2);
+        doc.line(M, PAGE_H - 10, PAGE_W - M, PAGE_H - 10);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(156, 163, 175);
+        doc.text('Powered by Kolekto - kolekto.com.ng', M, PAGE_H - 6);
+        doc.text('Confidential - For authorized use only', PAGE_W / 2, PAGE_H - 6, { align: 'center' });
+      };
+
+      let y = drawTableHead(drawReportHeader());
+
+      wrapped.forEach((cells, index) => {
+        const lineCount = cells.reduce((max, cell) => Math.max(max, cell.length || 1), 1);
+        const rowH = lineCount * LINE_H + PAD_Y * 2;
+
+        if (y + rowH > BOTTOM) {
+          drawFooter();
+          doc.addPage();
+          y = drawTableHead(M);
+        }
+
+        if (index % 2 === 1) {
+          doc.setFillColor(249, 250, 251);
+          doc.rect(M, y, CONTENT_W, rowH, 'F');
+        }
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(BODY_FONT);
+        doc.setTextColor(55, 65, 81);
+        let x = M;
+        cells.forEach((cellLines, i) => {
+          doc.text(cellLines, x + PAD_X, y + PAD_Y + LINE_H - 0.9);
+          x += widths[i];
+        });
+
+        doc.setDrawColor(243, 244, 246);
+        doc.setLineWidth(0.2);
+        doc.line(M, y + rowH, PAGE_W - M, y + rowH);
+        y += rowH;
+      });
+
+      drawFooter();
+
+      const pageCount = doc.getNumberOfPages();
+      for (let page = 1; page <= pageCount; page += 1) {
+        doc.setPage(page);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(156, 163, 175);
+        doc.text(`Page ${page} of ${pageCount}`, PAGE_W - M, PAGE_H - 6, { align: 'right' });
+      }
+
+      doc.save(`${pdfFileSlug(col?.title)}-contributors.pdf`);
       toast.success('PDF exported');
     } catch (err) {
       console.error('PDF export error:', err);
