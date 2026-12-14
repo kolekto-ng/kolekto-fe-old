@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 
 import { create } from 'zustand';
 import { supabase } from '@/integrations/supabase/client';
@@ -29,19 +30,19 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       const collectionIds = collections.map(c => c.id);
       
       // Get contributions as transactions
-      const { data: contributions } = await supabase
+      const { data: contributions } = await fetchAllRows(() => supabase
         .from('contributions')
         .select('*')
         .in('collection_id', collectionIds)
         .eq('status', 'paid')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }));
 
       // Get withdrawals as transactions
-      const { data: withdrawals } = await supabase
+      const { data: withdrawals } = await fetchAllRows(() => supabase
         .from('withdrawals')
         .select('*')
         .in('collection_id', collectionIds)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }));
 
       // Combine and format as transactions
       const allTransactions: Transaction[] = [];
@@ -124,16 +125,16 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       const collectionIds = collections.map(c => c.id);
       
       // Calculate totals
-      const { data: contributions } = await supabase
+      const { data: contributions } = await fetchAllRows(() => supabase
         .from('contributions')
         .select('amount')
         .in('collection_id', collectionIds)
-        .eq('status', 'paid');
+        .eq('status', 'paid'));
 
-      const { data: withdrawals } = await supabase
+      const { data: withdrawals } = await fetchAllRows(() => supabase
         .from('withdrawals')
         .select('amount, status')
-        .in('collection_id', collectionIds);
+        .in('collection_id', collectionIds));
 
       const { isCompletedWithdrawal, isPendingWithdrawal } = await import('@/utils/withdrawalStatus');
       const totalRaised = contributions?.reduce((sum, c) => sum + (c.amount || 0), 0) || 0;
