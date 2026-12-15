@@ -84,7 +84,7 @@ export class PaymentValidationError extends Error {
 // deno-lint-ignore-file
 // Canonical source: kolekto-fe-old/kolekto-shared-financial/src — regenerate with `npm run bundle:edge`.
 const FPE = (() => {
-  // ─────────────────────── src/types.ts ───────────────────────
+  // ───────────────────────────── src/types.ts ─────────────────────────────
   /**
    * types.ts — L0 type contracts for the Financial Projection Engine.
    *
@@ -221,7 +221,7 @@ const FPE = (() => {
     remainingCapacity: number | null;
   }
 
-  // ─────────────────────── src/constants.ts ───────────────────────
+  // ───────────────────────────── src/constants.ts ─────────────────────────────
   /**
    * constants.ts — L0 canonical financial constants.
    *
@@ -327,7 +327,7 @@ const FPE = (() => {
     FEE_BEARERS,
   } as const;
 
-  // ─────────────────────── src/primitives.ts ───────────────────────
+  // ───────────────────────────── src/primitives.ts ─────────────────────────────
   /**
    * primitives.ts — L1 pure financial primitives.
    *
@@ -576,7 +576,7 @@ const FPE = (() => {
     });
   }
 
-  // ─────────────────────── src/projections.ts ───────────────────────
+  // ───────────────────────────── src/projections.ts ─────────────────────────────
   /**
    * projections.ts — L2 pure projections.
    *
