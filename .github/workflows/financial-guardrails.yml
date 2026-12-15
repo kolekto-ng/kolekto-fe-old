@@ -39,7 +39,7 @@ jobs:
 
       - name: Type soundness (engine source)
         working-directory: kolekto-shared-financial
-        run: npx --yes tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --allowImportingTsExtensions --erasableSyntaxOnly --skipLibCheck --lib ES2022 src/index.ts
+        run: npx --yes -p typescript@5.9.3 tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --allowImportingTsExtensions --erasableSyntaxOnly --skipLibCheck --lib ES2022 src/index.ts
 
       - name: No-local-financial-math guardrail
         working-directory: kolekto-shared-financial
