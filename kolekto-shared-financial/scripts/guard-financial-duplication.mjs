@@ -58,6 +58,21 @@ const RULES = [
   { name: "hardcoded completed-withdrawal Set", re: /new\s+Set\(\s*\[[^\]]*["'](completed|successful|approved)["']/ },
 ];
 
+// Reviewed false positives. Matched on file + rule + the exact line, so any edit
+// to the line brings it back for review.
+const EXCEPTIONS = [
+  {
+    // Collection lifecycle states for the KYC publish gate, not withdrawal statuses.
+    file: join(feRoot, "supabase", "functions", "_shared", "featureAccess.ts"),
+    rule: "hardcoded completed-withdrawal Set",
+    line: 'const PAYABLE_STATUSES = new Set(["active", "approved", "live", "open"]);',
+  },
+];
+
+function isException(file, rule, line) {
+  return EXCEPTIONS.some((x) => resolve(x.file) === resolve(file) && x.rule === rule && x.line === line.trim());
+}
+
 function isAllowed(file) {
   const f = resolve(file);
   return ALLOW.some((a) => f === a || f.startsWith(a + sep));
@@ -96,7 +111,7 @@ for (const root of SCAN_ROOTS) {
       if (trimmed.startsWith("//") || trimmed.startsWith("*")) return;
       if (/=\s*FPE\./.test(line)) return;
       for (const rule of RULES) {
-        if (rule.re.test(line)) {
+        if (rule.re.test(line) && !isException(file, rule.name, line)) {
           violations.push({ file: relative(codebase, file), line: i + 1, rule: rule.name, text: trimmed.slice(0, 100) });
         }
       }
