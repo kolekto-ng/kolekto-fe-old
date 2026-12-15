@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import React, { useEffect, useState } from 'react';
 import { useAuthStore, useCollectionStore } from '@/store';
 import { useNavigate } from 'react-router-dom';
@@ -42,11 +43,11 @@ const WalletOverview: React.FC = () => {
 
         // Fallback: derive from contributions if the API isn't reachable
         if (collectionIds.length > 0) {
-          const { data: paidContribs } = await supabase
+          const { data: paidContribs } = await fetchAllRows(() => supabase
             .from('contributions')
             .select('amount')
             .in('collection_id', collectionIds)
-            .eq('status', 'paid');
+            .eq('status', 'paid'));
 
           const totalRaised = (paidContribs || []).reduce(
             (sum: number, c: any) => sum + Number(c.amount || 0),

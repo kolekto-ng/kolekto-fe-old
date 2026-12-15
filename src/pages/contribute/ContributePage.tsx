@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -126,11 +127,11 @@ const ContributePage: React.FC = () => {
           { data: paidContributions, error: contributionsError },
           { data: walletData },
         ] = await Promise.all([
-          supabase
+          fetchAllRows(() => supabase
             .from('contributions')
             .select('id, contributor_information')
             .eq('collection_id', collectionData.id)
-            .eq('status', 'paid'),
+            .eq('status', 'paid')),
           // Fetch wallet so the Open Pool progress bar has the real total raised
           supabase
             .from('wallets')
@@ -168,11 +169,11 @@ const ContributePage: React.FC = () => {
     // the Open Pool total. Status is unchanged here, so we keep the prev row.
     const refreshContributions = async () => {
       const [{ data: paidContributions }, { data: walletData }] = await Promise.all([
-        supabase
+        fetchAllRows(() => supabase
           .from('contributions')
           .select('id, contributor_information')
           .eq('collection_id', collectionId)
-          .eq('status', 'paid'),
+          .eq('status', 'paid')),
         supabase
           .from('wallets')
           .select('net_payment')
@@ -199,11 +200,11 @@ const ContributePage: React.FC = () => {
     const refreshCollectionRow = async () => {
       const [{ data: fresh }, { data: paidContributions }, { data: walletData }] = await Promise.all([
         supabase.from('collections').select('*').eq('id', collectionId).single(),
-        supabase
+        fetchAllRows(() => supabase
           .from('contributions')
           .select('id, contributor_information')
           .eq('collection_id', collectionId)
-          .eq('status', 'paid'),
+          .eq('status', 'paid')),
         supabase
           .from('wallets')
           .select('net_payment')
