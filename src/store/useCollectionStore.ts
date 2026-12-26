@@ -4,6 +4,7 @@ import { Collection, FormField, PriceTier } from "@/types";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import { toFriendlyErrorMessage } from "@/utils/errorMessages";
 import { axiosInstance } from "@/utils/axios";
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { getCreateCollectionPath } from "@/lib/featureFlags";
 import { useKycGateStore } from "@/store/useKycGateStore";
 
@@ -92,6 +93,24 @@ function formatCollection(c: any): Collection {
   };
 }
 
+// The collections list embeds each collection's contributions, and an embed is
+// subject to the same 1,000-row cap as any other read. Re-read in full only the
+// collections that reached it, so every other collection costs nothing extra.
+const EMBED_ROW_CAP = 1000;
+
+async function completeCappedContributions(rows: any[]): Promise<any[]> {
+  return Promise.all(
+    rows.map(async (row) => {
+      if (!Array.isArray(row.contributions) || row.contributions.length < EMBED_ROW_CAP) return row;
+      const { data, error } = await fetchAllRows(() =>
+        supabase.from("contributions").select("id, amount, status").eq("collection_id", row.id),
+      );
+      if (error) throw new Error(error.message);
+      return { ...row, contributions: data };
+    }),
+  );
+}
+
 // ─── Store ────────────────────────────────────────────────────────────────────
 
 export const useCollectionStore = create((set, get: any) => ({
@@ -161,7 +180,7 @@ export const useCollectionStore = create((set, get: any) => ({
       const { data, error } = await query;
       if (error) throw new Error(error.message);
 
-      const formatted = (data ?? []).map(formatCollection);
+      const formatted = (await completeCappedContributions(data ?? [])).map(formatCollection);
       set({
         collections: formatted,
         isLoading: false,
