@@ -76,6 +76,9 @@ import tieredImage from "../assets/tier-naira.png";
 import contributeImage from "../assets/contribut.png";
 import collectionSvg from "../assets/collector-svg.svg";
 
+/** Kolekto's new marketing site. Linked from this page; see the canonical in LandingPage. */
+const NEW_HOME_URL = "https://usekolekto.com/";
+
 // ═══════════════════════════════════════════════════════════════════════
 //  UTILITY: useIntersectionObserver
 // ═══════════════════════════════════════════════════════════════════════
@@ -941,6 +944,45 @@ const HeroSection = () => {
             animate={isInView ? "visible" : "hidden"}
             style={{ display: "flex", flexDirection: "column", gap: 28 }}
           >
+            {/* Always rendered (not deferred), so people and crawlers both find the new site. */}
+            <motion.a
+              variants={itemVariants}
+              href={NEW_HOME_URL}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+                background: "var(--kol-green-900)",
+                color: "white",
+                borderRadius: 32,
+                padding: "5px 14px 5px 5px",
+                fontSize: 13,
+                fontWeight: 600,
+                width: "fit-content",
+                maxWidth: "100%",
+                textDecoration: "none",
+                boxShadow: "0 4px 14px rgba(27,94,32,0.25)",
+                marginBottom: -12,
+              }}
+            >
+              <span
+                style={{
+                  background: "var(--kol-yellow)",
+                  color: "var(--kol-text)",
+                  borderRadius: 32,
+                  padding: "3px 9px",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
+                  flexShrink: 0,
+                }}
+              >
+                NEW
+              </span>
+              <span>Our new website: usekolekto.com</span>
+              <ArrowRight size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+            </motion.a>
+
             <motion.div
               variants={itemVariants}
               style={{
@@ -4271,6 +4313,7 @@ const FooterSection = () => {
     {
       title: "Company",
       links: [
+        { label: "Our New Website", href: NEW_HOME_URL },
         { label: "About Us", href: "/about" },
         { label: "Contact Us", href: "/contact" },
         { label: "Careers", href: "/contact" },
@@ -4484,6 +4527,19 @@ const FooterSection = () => {
 //  ROOT EXPORT
 // ═══════════════════════════════════════════════════════════════════════
 const LandingPage: React.FC = () => {
+  // Kolekto's home page now lives at usekolekto.com. This tells search engines to show that page
+  // instead of this one; visitors are NOT redirected and keep using this page as before. Only
+  // this landing page carries it: the effect removes the tag when the visitor leaves "/", so
+  // login, register, contribute and every other app page keep their own URL in search.
+  // Rollback: delete this effect.
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.rel = "canonical";
+    link.href = NEW_HOME_URL;
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, []);
+
   return (
     <div className="lp-root">
       <GlobalStyles />
