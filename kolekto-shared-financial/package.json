@@ -12,7 +12,7 @@
     "test:node-harness": "node --experimental-strip-types test/node.harness.ts",
     "test:parity": "node --experimental-strip-types --test test/parity.test.ts",
     "typecheck": "tsc --noEmit",
-    "build": "node init && tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
     "vendor:backend": "node scripts/vendor-backend.mjs",
     "bundle:edge": "node scripts/bundle-edge.mjs",
     "guard": "node scripts/guard-financial-duplication.mjs",
