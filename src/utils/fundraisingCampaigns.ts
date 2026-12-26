@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface FundraisingCampaignRow {
@@ -131,11 +132,11 @@ async function fetchFromCollectionsFallback(): Promise<FundraisingCampaignRow[]>
       .from("wallets")
       .select("collection_id, net_payment, updated_at")
       .in("collection_id", ids),
-    supabase
+    fetchAllRows(() => supabase
       .from("contributions")
       .select("collection_id, status")
       .in("collection_id", ids)
-      .eq("status", "paid"),
+      .eq("status", "paid")),
   ]);
 
   const walletMap: Record<string, any> = {};

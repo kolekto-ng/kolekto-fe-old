@@ -60,7 +60,8 @@ Deno.serve(async (req: Request) => {
       supabase.from("verification_documents").select("*").eq("campaign_id", id),
       supabase.from("campaign_images").select("*").eq("campaign_id", id).order("display_order"),
       supabase.from("campaign_donations").select("*").eq("campaign_id", id).order("created_at", { ascending: false }),
-      supabase.from("contributions").select("id, status").eq("collection_id", id),
+      // head+count: never capped by the 1000-row response limit
+      supabase.from("contributions").select("id", { count: "exact", head: true }).eq("collection_id", id).eq("status", "paid"),
     ]);
 
     const camp = campRes.data;
@@ -70,7 +71,7 @@ Deno.serve(async (req: Request) => {
     const docs = docsRes.data || [];
     const images = imgRes.data || [];
     const donations = donRes.data || [];
-    const paidCount = (contRes.data || []).filter((c: any) => c.status === "paid").length;
+    const paidCount = contRes.count || 0;
 
     const story = typeof collection.story === "object" && collection.story ? collection.story : null;
     const socialLinks = Array.isArray(collection.social_links) ? collection.social_links : [];

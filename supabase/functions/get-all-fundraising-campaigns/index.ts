@@ -14,6 +14,19 @@ function json(data: unknown, status = 200) {
   });
 }
 
+// PostgREST caps responses at 1000 rows; page so counts stay correct.
+async function fetchAllRows(buildQuery: () => any, pageSize = 1000): Promise<{ data: any[] | null; error: any }> {
+  const rows: any[] = [];
+  for (let page = 0; page < 1000; page += 1) {
+    const from = page * pageSize;
+    const { data, error } = await buildQuery().order("id", { ascending: true }).range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    rows.push(...(data || []));
+    if ((data || []).length < pageSize) return { data: rows, error: null };
+  }
+  return { data: null, error: new Error("fetchAllRows: too many pages") };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -106,11 +119,11 @@ Deno.serve(async (req: Request) => {
             .from("wallets")
             .select("collection_id, net_payment, updated_at")
             .in("collection_id", ids),
-          supabase
+          fetchAllRows(() => supabase
             .from("contributions")
             .select("collection_id, status")
             .in("collection_id", ids)
-            .eq("status", "paid"),
+            .eq("status", "paid")),
         ]);
 
         (walletRes.data || []).forEach((wallet: any) => {
@@ -138,7 +151,7 @@ Deno.serve(async (req: Request) => {
           supabase.from("verification_documents").select("*").in("campaign_id", ids),
           supabase.from("campaign_images").select("*").in("campaign_id", ids),
           supabase.from("campaign_donations").select("*").in("campaign_id", ids),
-          supabase.from("contributions").select("id, collection_id, status").in("collection_id", ids),
+          fetchAllRows(() => supabase.from("contributions").select("id, collection_id, status").in("collection_id", ids)),
         ]);
 
         (campRes.data || []).forEach((c: any) => { campaignsMap[c.id] = c; });

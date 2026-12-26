@@ -919,6 +919,31 @@ const FPE = (() => {
 // Bind local names to the engine (byte-identical to the removed hand-written
 // versions across all types × bearers × the full amount range — proven by the
 // package's edge-differential tests).
+
+// ── Supabase 1000-row cap ────────────────────────────────────────────────────
+// PostgREST returns at most max_rows (1000) rows per request and silently drops
+// the rest. A collection past 1,000 paid rows
+// therefore had its wallet, total_contributions and tier sold counts recomputed
+// from only 1,000 rows on every payment. fetchAllRows pages until done.
+// Pass a function that builds a FRESH query each call.
+async function fetchAllRows<T = any>(
+  buildQuery: () => any,
+  pageSize = 1000,
+): Promise<{ data: T[] | null; error: any }> {
+  const rows: T[] = [];
+  for (let page = 0; page < 1000; page += 1) {
+    const from = page * pageSize;
+    const { data, error } = await buildQuery()
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    const batch = (data || []) as T[];
+    rows.push(...batch);
+    if (batch.length < pageSize) return { data: rows, error: null };
+  }
+  return { data: null, error: new Error("fetchAllRows: too many pages") };
+}
+
 const roundCurrency: (value: number) => number = FPE.roundCurrency;
 const calculateFees: (amount: number, collectionType: string, feeBearer: FeeBearer) => { platformFee: number; gatewayFee: number; totalFees: number; totalPayable: number } = FPE.calculateFees;
 const buildTierAvailability: (tiers: Array<Record<string, unknown>>, paidRows: Array<Record<string, unknown>>) => Array<Record<string, unknown>> = FPE.buildTierAvailability;
@@ -1404,11 +1429,11 @@ serve(async (req: Request) => {
       );
     }
 
-    const { data: paidRows, error: paidRowsError } = await supabase
+    const { data: paidRows, error: paidRowsError } = await fetchAllRows(() => supabase
       .from("contributions")
       .select("id, amount, contributor_information")
       .eq("collection_id", collectionId)
-      .eq("status", "paid");
+      .eq("status", "paid"));
 
     if (paidRowsError) {
       console.error("[initiate] paid rows fetch error:", paidRowsError);

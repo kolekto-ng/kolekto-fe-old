@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
 import { DashboardState, DashboardStats, Transaction } from "@/types";
@@ -85,11 +86,11 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       if (collections && collections.length > 0) {
         const collectionIds = collections.map((c) => c.id);
 
-        const { data: contributions } = await supabase
+        const { data: contributions } = await fetchAllRows(() => supabase
           .from("contributions")
           .select("amount")
           .in("collection_id", collectionIds)
-          .eq("status", "paid");
+          .eq("status", "paid"));
 
         if (contributions) {
           totalContributions = contributions.length;

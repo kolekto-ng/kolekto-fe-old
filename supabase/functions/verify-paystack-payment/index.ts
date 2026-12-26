@@ -24,6 +24,7 @@ import {
   stripStandardFields,
   sendReceiptEmail,
 } from "./_shared2.ts";
+import { fetchAllRows } from "./_shared1.ts";
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -484,8 +485,8 @@ serve(async (req: Request) => {
           note: `idempotent_hit existing=${processedContributions.length}`,
         });
       } else {
-        const { data: paidRows, error: paidRowsError } = await supabase
-          .from("contributions").select("id, amount, contributor_information, contributor_unique_code").eq("collection_id", collectionId).eq("status", "paid");
+        const { data: paidRows, error: paidRowsError } = await fetchAllRows(() => supabase
+          .from("contributions").select("id, amount, contributor_information, contributor_unique_code").eq("collection_id", collectionId).eq("status", "paid"));
 
         if (paidRowsError) {
           return new Response(JSON.stringify({ error: "Unable to validate payment totals right now." }), {

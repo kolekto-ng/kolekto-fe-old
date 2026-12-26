@@ -1,7 +1,7 @@
 {
   "name": "kolekto-shared-financial",
   "version": "0.1.0",
-  "description": "Kolekto Financial Projection Engine (FPE) — the single, dependency-free, pure-TypeScript source of truth for every monetary computation. Imported by Node and Deno; mirrored by SQL under golden-vector conformance.",
+  "description": "Kolekto Financial Projection Engine (FPE) \u2014 the single, dependency-free, pure-TypeScript source of truth for every monetary computation. Imported by Node and Deno; mirrored by SQL under golden-vector conformance.",
   "type": "module",
   "private": true,
   "exports": {

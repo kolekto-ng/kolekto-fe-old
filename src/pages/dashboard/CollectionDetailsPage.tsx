@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -229,11 +230,11 @@ const CollectionDetailsPage: React.FC = () => {
 
   const loadContributions = async () => {
     if (!id) return;
-    const { data } = await supabase
+    const { data } = await fetchAllRows(() => supabase
       .from('contributions')
       .select('*')
       .eq('collection_id', id)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false }));
     setContributions(normalizeContributions(data));
     setLoadingContribs(false);
   };

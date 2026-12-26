@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { create } from "zustand";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -171,11 +172,13 @@ export const useDashboardHomeStore = create<DashboardHomeState>((set, get) => ({
 
         const paidContribsPromise =
           recentCollectionIds.length > 0
-            ? supabase
-                .from("contributions")
-                .select("amount, collection_id")
-                .in("collection_id", recentCollectionIds)
-                .eq("status", "paid")
+            ? fetchAllRows(() =>
+                supabase
+                  .from("contributions")
+                  .select("amount, collection_id")
+                  .in("collection_id", recentCollectionIds)
+                  .eq("status", "paid"),
+              )
                 .then((res) => res.data || [])
                 .catch(() => [])
             : Promise.resolve([]);

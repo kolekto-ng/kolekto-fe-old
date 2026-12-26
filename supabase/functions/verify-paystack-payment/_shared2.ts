@@ -3,7 +3,7 @@
 // deployed file a manageable size — no behavior change.
 export * from "./_shared1.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { normalizePaymentRequest, roundCurrency, computeWalletBalances, buildTierAvailability, getPriceTiers, hasAnyConfiguredPrefix } from "./_shared1.ts";
+import { normalizePaymentRequest, roundCurrency, computeWalletBalances, buildTierAvailability, getPriceTiers, hasAnyConfiguredPrefix, fetchAllRows } from "./_shared1.ts";
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 export function buildContributionUnits(
@@ -42,19 +42,20 @@ export async function refreshCollectionAndWallets(
   collectionId: string,
   collection: Record<string, unknown>
 ) {
-  const { data: paidRows, error: totalError } = await supabase
+  const { data: paidRows, error: totalError } = await fetchAllRows(() => supabase
     .from("contributions")
     .select("amount, gross_amount, contributor_information, created_at")
     .eq("collection_id", collectionId)
-    .eq("status", "paid");
+    .eq("status", "paid"));
 
   if (totalError) { console.error("Error recalculating totals:", totalError); return; }
 
   const paidContributions = paidRows || [];
 
   // Withdrawals (the second source of truth) — fetched before projecting balances.
-  const { data: withdrawals } = await supabase
-    .from("withdrawals").select("amount, status").eq("collection_id", collectionId);
+  const { data: withdrawals, error: withdrawalsError } = await fetchAllRows(() => supabase
+    .from("withdrawals").select("amount, status").eq("collection_id", collectionId));
+  if (withdrawalsError) { console.error("Error loading withdrawals:", withdrawalsError); return; }
 
   // Wallet projection is DELEGATED to the Financial Projection Engine. This is
   // the identical net/gross/pending/settled/available/ledger math the edge did

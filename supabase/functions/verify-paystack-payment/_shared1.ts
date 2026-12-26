@@ -84,7 +84,7 @@ export class PaymentValidationError extends Error {
 // deno-lint-ignore-file
 // Canonical source: kolekto-fe-old/kolekto-shared-financial/src — regenerate with `npm run bundle:edge`.
 const FPE = (() => {
-  // ─────────────────────── src/types.ts ───────────────────────
+  // ───────────────────────────── src/types.ts ─────────────────────────────
   /**
    * types.ts — L0 type contracts for the Financial Projection Engine.
    *
@@ -221,7 +221,7 @@ const FPE = (() => {
     remainingCapacity: number | null;
   }
 
-  // ─────────────────────── src/constants.ts ───────────────────────
+  // ───────────────────────────── src/constants.ts ─────────────────────────────
   /**
    * constants.ts — L0 canonical financial constants.
    *
@@ -327,7 +327,7 @@ const FPE = (() => {
     FEE_BEARERS,
   } as const;
 
-  // ─────────────────────── src/primitives.ts ───────────────────────
+  // ───────────────────────────── src/primitives.ts ─────────────────────────────
   /**
    * primitives.ts — L1 pure financial primitives.
    *
@@ -576,7 +576,7 @@ const FPE = (() => {
     });
   }
 
-  // ─────────────────────── src/projections.ts ───────────────────────
+  // ───────────────────────────── src/projections.ts ─────────────────────────────
   /**
    * projections.ts — L2 pure projections.
    *
@@ -900,6 +900,31 @@ const FPE = (() => {
 // uses the canonical superset {completed, successful, success, approved} — the
 // documented Node/SQL convergence that fixes the edge's prior
 // {completed, successful} under-count of withdrawn funds.
+
+// ── Supabase 1000-row cap ────────────────────────────────────────────────────
+// PostgREST returns at most max_rows (1000) rows per request and silently drops
+// the rest. A collection past 1,000 paid rows
+// therefore had its wallet, total_contributions and tier sold counts recomputed
+// from only 1,000 rows on every payment. fetchAllRows pages until done.
+// Pass a function that builds a FRESH query each call.
+export async function fetchAllRows<T = any>(
+  buildQuery: () => any,
+  pageSize = 1000,
+): Promise<{ data: T[] | null; error: any }> {
+  const rows: T[] = [];
+  for (let page = 0; page < 1000; page += 1) {
+    const from = page * pageSize;
+    const { data, error } = await buildQuery()
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    const batch = (data || []) as T[];
+    rows.push(...batch);
+    if (batch.length < pageSize) return { data: rows, error: null };
+  }
+  return { data: null, error: new Error("fetchAllRows: too many pages") };
+}
+
 export const roundCurrency: (value: number) => number = FPE.roundCurrency;
 export const calculateFees: (amount: number, collectionType: string, feeBearer: FeeBearer) => { platformFee: number; gatewayFee: number; totalFees: number; totalPayable: number } = FPE.calculateFees;
 export const allocateAmounts: (total: number, weights: number[]) => number[] = FPE.allocateAmounts;
