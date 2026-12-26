@@ -34,7 +34,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-branch_structure.json
-temp_auto_push.bat
-temp_interactive_push.bat
-config.bat
+
+# Never commit secrets (re-added: removed by the repo worm)
+.env
+.env.*
+!.env.example
